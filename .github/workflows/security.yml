@@ -1,0 +1,149 @@
+# Security checks for every pull request, from this repository or from a fork,
+# and for every push to main (the release sync).
+#
+# What runs:
+#
+# - Dependency review: a pull request that adds a dependency with a known
+#   high or critical advisory fails. It compares the pull request with its
+#   base, so advisories already on main never turn a pull request red.
+# - Dependency review of a release, advisory: the release sync is pushed to
+#   main and never passes a pull request, so the same comparison runs after
+#   the push, against the commit before it.
+# - CodeQL on the workflows, the JavaScript and TypeScript (page scripts, the
+#   sync server, the Raycast extension) and the Python scripts. None of these
+#   need a build, so they run on Linux in a few minutes. A pull request is
+#   told only about alerts it adds; what is already on main shows in the
+#   Security tab, to maintainers only.
+# - CodeQL on the Swift sources, advisory: it has to trace a clean build on a
+#   Mac, which is too slow for every pull request. It runs on main, weekly and
+#   by hand, and never blocks a merge.
+#
+# Safety: the rules at the top of ci.yml hold here too. `pull_request`, never
+# `pull_request_target`; GitHub-hosted runners only; no `secrets.*`; no
+# third-party actions. `security-events: write` lets a job file its results
+# under Code scanning and nothing else, and a fork's run does not get it.
+#
+# The workflow writes no comments itself. Dependency review reports in the
+# job's summary. Code scanning is the one exception to "no bot": GitHub shows
+# an alert a pull request adds as a note on the line that caused it.
+
+name: Security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Weekly, so new queries and new advisories reach code nobody has touched.
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependencies:
+    name: Dependency review
+    # Dependency review and code scanning are free on public repositories. A
+    # private repository needs GitHub Code Security: drop this condition, here
+    # and below, where that is turned on.
+    if: github.event_name == 'pull_request' && github.repository_visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+          # The sync server's packages are all development ones (wrangler
+          # builds and deploys it), so development counts.
+          fail-on-scopes: runtime, development
+          comment-summary-in-pr: never
+
+  # The release sync reaches main as one pushed commit, so no pull request
+  # ever shows what it adds. This compares the push with the commit before
+  # it. Advisory: it cannot stop a push that has already happened, only say
+  # what the release brought in. A push with no commit before it (all zeros)
+  # has nothing to compare with and is skipped.
+  dependencies-release:
+    name: Dependency review (release, advisory)
+    if: >-
+      github.event_name == 'push' && github.repository_visibility == 'public'
+      && github.event.before != '0000000000000000000000000000000000000000'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@v5
+        with:
+          base-ref: ${{ github.event.before }}
+          head-ref: ${{ github.sha }}
+          fail-on-severity: high
+          fail-on-scopes: runtime, development
+
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    if: github.repository_visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          config-file: .github/codeql/codeql-config.yml
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
+
+  # CodeQL reads Swift by watching the compiler, so this is a clean debug
+  # build with no cache: a cached module is one CodeQL never sees. It supports
+  # Swift up to 6.3 (Xcode 26); it cannot trace Xcode 27 or read Swift 6.4, so
+  # keep this job on an Xcode 26 image until that changes. Advisory, like the
+  # full test suite in ci.yml: make it required once its time is known.
+  codeql-swift:
+    name: CodeQL (swift, advisory)
+    if: github.event_name != 'pull_request' && github.repository_visibility == 'public'
+    runs-on: macos-26
+    timeout-minutes: 120
+    continue-on-error: true
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: swift
+          build-mode: manual
+          config-file: .github/codeql/codeql-config.yml
+      - name: Build (debug, clean)
+        run: swift build
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:swift

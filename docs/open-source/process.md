@@ -45,7 +45,15 @@ Anyone can take a `help wanted` issue by commenting on it. Whoever takes it, per
 
 **CI** (`.github/workflows/ci.yml`) runs on every pull request, forks included, on GitHub's macOS runners: the parse and design checks on the changed lines, the app build (signed ad hoc), the MailCore tests and the test suites that cover the changed files. The whole `swift test` runs on `main` as an advisory job until it finishes on a clean Mac. CI runs the pull request's code with no secrets and a read-only token.
 
-There is no automatic review: no bot comments on pull requests or issues.
+**Security** (`.github/workflows/security.yml`) runs beside it, on Linux, under the same rules: no secrets, no third-party actions.
+
+- **Dependency review** fails a pull request that adds a dependency with a known high or critical advisory. It compares the pull request with its base, so an advisory already on `main` holds nobody up. The release sync never passes a pull request, so the same comparison runs on each push to `main`, against the commit before it. That run is advisory.
+- **CodeQL** reads the workflows, the JavaScript and TypeScript, and the Python on every pull request. A pull request hears only about alerts it adds. Alerts on `main` show in the Security tab, to maintainers only.
+- **CodeQL on the Swift sources** needs a clean build on a Mac, so it runs on `main` (each release sync), weekly and by hand. It is advisory and never blocks a merge.
+
+These tools find known kinds of mistakes: a vulnerable package, a path or a script built from a page's input. They do not judge whether an agent should have been allowed to do something. That stays with the maintainer who reads the diff.
+
+There is no other automatic review: nothing comments on pull requests or issues, except that code scanning marks the line a pull request's new alert is on.
 
 The maintainers' build farm is not involved. It never runs code from a pull request.
 
@@ -121,7 +129,8 @@ None. CI builds and signs ad hoc. No signing certificate, notarization credentia
 - **Actions › General › Workflow permissions:** "Read repository contents" by default (each workflow asks for the little more it needs).
 - **Actions › Runners:** no self-hosted runners on this repository or its organization's public runner groups, ever.
 - **Branches › main:** a ruleset requiring a pull request, 1 approving review from a code owner, dismissal of stale approvals on new pushes, the status checks "Parse and design checks", "Build Yab Dev" and "Swift tests", linear history, and no force pushes. The release sync pushes its commit straight to `main` ([sync.md](sync.md)), so the account it pushes as is on the ruleset's bypass list (repository admins); the bypass covers the pull request and status check rules, never force pushes.
-- **Code security:** enable private vulnerability reporting, Dependabot alerts, and secret scanning with push protection.
+- **Code security:** enable private vulnerability reporting, Dependabot alerts, and secret scanning with push protection. Leave CodeQL's default setup off: `security.yml` is the setup, and GitHub refuses a workflow's results while default setup is on. Turn on automatic dependency submission, so the Android app's Gradle dependencies, which have no lockfile, reach the dependency graph.
+- **Branches › main, once the security checks have run on a few pull requests:** add "Dependency review" and the three "CodeQL" jobs to the required status checks, and a "Require code scanning results" rule for CodeQL at High or higher. "CodeQL (swift, advisory)" and "Dependency review (release, advisory)" stay out.
 - **General:** allow squash merging only; enable "Always suggest updating pull request branches"; enable Discussions if wanted.
 - **Labels:** run the "Labels" workflow once (Actions › Labels › Run workflow) to create everything in `.github/labels.yml`.
 

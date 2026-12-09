@@ -1,0 +1,21 @@
+# What CodeQL reads in .github/workflows/security.yml.
+#
+# The default query suite: the security queries with few false alarms. An
+# alert a maintainer has to argue with teaches everyone to skip the check.
+
+name: Yab
+
+paths-ignore:
+  # Not shipped: demo sites, eval worlds, the launch video, tests.
+  - demos
+  - evals
+  - videos
+  - Tests
+  - "**/test/**"
+  - "**/tests/**"
+  # Other projects' code, kept as they ship it. Their versions are pinned in
+  # scripts/devtools/package.json and scripts/darkreader-update, and
+  # dependency review watches the first of those.
+  - Resources/DevTools/axe.min.js
+  - Resources/DevTools/editor.js
+  - Resources/PageScripts/darkreader.js

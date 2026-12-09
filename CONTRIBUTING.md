@@ -148,7 +148,7 @@ Bench tabs are never selected for you, never enter the session or history, and g
 
 ## Reviews
 
-Every pull request runs CI on GitHub's macOS runners. A maintainer reads every new pull request by hand, about once an hour during the working day, may ask for more proof, and merges. There is no automatic review or bot. The whole path from report to release: [docs/open-source/process.md](docs/open-source/process.md).
+Every pull request runs CI on GitHub's macOS runners, and the security checks beside it: dependency review and CodeQL (`.github/workflows/security.yml`). A maintainer reads every new pull request by hand, about once an hour during the working day, may ask for more proof, and merges. There is no other automatic review and no bot; code scanning only marks the line when a pull request adds an alert. The whole path from report to release: [docs/open-source/process.md](docs/open-source/process.md).
 
 ## Where to start
 
