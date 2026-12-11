@@ -119,12 +119,17 @@ jobs:
   # build with no cache: a cached module is one CodeQL never sees. It supports
   # Swift up to 6.3 (Xcode 26); it cannot trace Xcode 27 or read Swift 6.4, so
   # keep this job on an Xcode 26 image until that changes. Advisory, like the
-  # full test suite in ci.yml: make it required once its time is known.
+  # full test suite in ci.yml.
+  #
+  # Measured on 2026-12-11 with Xcode 26.6 and Swift 6.3.3: 101 minutes, 91 of
+  # them the traced build (the same clean build takes 46 untraced). `swift
+  # build` covers the Mac app: 1225 of the 1679 Swift files. The iOS app in
+  # Phone/ is an Xcode project and is not read.
   codeql-swift:
     name: CodeQL (swift, advisory)
     if: github.event_name != 'pull_request' && github.repository_visibility == 'public'
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 180
     continue-on-error: true
     permissions:
       contents: read

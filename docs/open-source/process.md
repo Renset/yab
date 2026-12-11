@@ -49,7 +49,7 @@ Anyone can take a `help wanted` issue by commenting on it. Whoever takes it, per
 
 - **Dependency review** fails a pull request that adds a dependency with a known high or critical advisory. It compares the pull request with its base, so an advisory already on `main` holds nobody up. The release sync never passes a pull request, so the same comparison runs on each push to `main`, against the commit before it. That run is advisory.
 - **CodeQL** reads the workflows, the JavaScript and TypeScript, and the Python on every pull request. A pull request hears only about alerts it adds. Alerts on `main` show in the Security tab, to maintainers only.
-- **CodeQL on the Swift sources** needs a clean build on a Mac, so it runs on `main` (each release sync), weekly and by hand. It is advisory and never blocks a merge.
+- **CodeQL on the Swift sources** needs a clean build on a Mac and takes about 100 minutes, so it runs on `main` (each release sync), weekly and by hand. It is advisory and never blocks a merge. It reads the Mac app, not the iOS app in `Phone/`.
 
 These tools find known kinds of mistakes: a vulnerable package, a path or a script built from a page's input. They do not judge whether an agent should have been allowed to do something. That stays with the maintainer who reads the diff.
 
